@@ -1,7 +1,7 @@
 # 逆走車検知 — ベースライン v2 (2026-12-03)
 # 構成: YOLO (ultralytics) で車両検出 → ByteTrack で追跡 → 進行方向ベクトルと
 #       車線の正方向を比べて、数フレーム連続で逆なら逆走候補としてフラグする。
-# 旧 starter (旧starter（簡易セントロイド追跡版）) の簡易セントロイド追跡を、
+# 旧starter（簡易セントロイド追跡版）の追跡を、
 # ultralytics 標準の ByteTrack (model.track) に置き換えた版。
 #
 # 使い方:
