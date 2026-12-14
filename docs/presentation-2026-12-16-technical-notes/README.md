@@ -9,6 +9,7 @@
 2. [02-tracking-direction.md](02-tracking-direction.md)：追跡と方向判定
 3. [03-learning-evaluation.md](03-learning-evaluation.md)：学習方法と評価設計
 4. [04-qa.md](04-qa.md)：想定質問と回答
+5. [05-metrics-glossary.md](05-metrics-glossary.md)：指標の用語説明
 
 ## 結論の要約
 
