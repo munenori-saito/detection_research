@@ -42,6 +42,50 @@
 
 ポイントは、現実の構成は「全部をセグメントする」ではなく、**車両は bbox で追い、道路だけをセグメントして判定基準に使うハイブリッド**だという点である（Frontiers 2026 の構成）[1]。車両のインスタンス・セグメンテーションを主軸にした逆走検知の査読論文は、今回の調査では見つからなかった（研究ギャップ）。
 
+## 手法ごとの論文・先行研究
+
+以下では、各手法について「原論文・公式資料」と「交通・車線・逆走への応用研究」を分けて整理する。応用研究の数値はタスクとデータセットが異なるため、手法同士の単純比較には使わない。
+
+### YOLOv8-seg / YOLO11-seg
+
+- 公式資料：Ultralytics の YOLO11 / YOLOv8 ドキュメント [3][4]。YOLOv8 と YOLO11 には Mask R-CNN のような正式な原論文がなく、公式ドキュメントと実装が一次資料になる。
+- 応用研究：Laptiev et al. (2026) は YOLOv8n-seg の車両マスクから接地点を取り、駐車場における平均位置誤差を 0.732 m から 0.283 m へ改善した [5]。逆走そのものではなく、接地点推定の有効性を示す研究である。
+- 応用研究：Xing et al. (2026) は改良 YOLO11n-seg で自動車用車線領域をセグメントし、接地点判定、ByteTrack、時間窓内の占有統計を組み合わせて電動二輪車の違反走行を検出した [16]。固定カメラ映像で「セグメンテーションによる空間基準」と「追跡による行動判定」を組み合わせた近い事例である。
+
+### Mask R-CNN
+
+- 原論文：He et al. (2017) は Faster R-CNN にマスク予測枝と RoIAlign を加え、物体検出とインスタンスセグメンテーションを同時に行う Mask R-CNN を提案した [6]。
+- 応用研究：Zheng et al. (2019) は交通カメラ映像で Mask R-CNN により車両を検出し、Hungarian 法と Kalman フィルタで追跡して、速度超過、実線越え、制限区域への進入などの異常運転を判定した [17]。逆走専用ではないが、固定カメラにおける検出＋軌跡解析の先行研究である。
+- 応用研究：Fang et al. (2023) は ResNeXt、改良 FPN、ECA 注意機構などを用いた改良 Mask R-CNN を提案し、Cityscapes と BDD の交通場面で検出・分割性能を評価した [18]。
+
+### DeepLabv3+（道路セマンティック）
+
+- 原論文：Chen et al. (2018) は DeepLabv3 にデコーダを追加し、atrous separable convolution によって文脈情報と境界精度を両立する DeepLabv3+ を提案した [7]。
+- 逆走への応用：Liu et al. (2026) は DeepLabv3+ で走行可能道路領域を抽出し、車線分割と過去の車両軌跡から車線ごとの正方向を生成した。YOLOv8 と ByteTrack による車両追跡、カメラ回転時の再校正、持続条件を組み合わせ、precision 97.62%、recall 95.35% を報告している [1]。
+- 6手法の中では、セグメンテーションが逆走判定の基準そのものを作る用途として、最も直接的な先行研究がある。
+
+### BiSeNet 系
+
+- 原論文：Yu et al. (2018) は空間情報を保つ Spatial Path と文脈情報を得る Context Path を組み合わせた BiSeNet を提案し、Cityscapes で 68.4% mIoU、105 FPS を報告した [8]。
+- 発展形：Yu et al. の BiSeNet V2 は Detail Branch と Semantic Branch を分離し、Guided Aggregation Layer で統合することで、Cityscapes で 72.6% mIoU、156 FPS を報告した [19]。
+- 応用研究：Liu et al. (2023) の ASA-BiSeNet は低照度補正と注意機構を組み合わせて道路車線をセグメントし、71.39% mIoU、約152.5 FPS を報告した [20]。自動運転向けの車線認識であり、固定カメラの逆走検知への直接適用ではない。
+
+### U-Net 系
+
+- 原論文：Ronneberger et al. (2015) は収縮経路、拡張経路、skip connection を持つ U-Net を提案した。もともとは医用画像向けで、強いデータ拡張により少ない注釈画像から学習できることを示した [9]。
+- 応用研究：Csato and Mariasiu (2025) は幾何学的 skip connection、空間注意、多尺度検出、Transformer encoder を加えた改良 U-Net を車線検出に適用した。TuSimple と CARLA の組み合わせで mIoU は 0.56 から 0.60 へ改善したが、推論速度は約60 FPS から約23 FPS へ低下した [21]。
+- 本プロジェクトでは、少量の独自データで道路・車線マスクを学習させる候補として位置づけられる。
+
+### 車線境界検出 RLB-CCTV
+
+- 主論文：Suttiponpisarn et al. (2022) は画像処理による improved RLB-CCTV で CCTV 映像から車線境界を検出し、DBDD による方向判定と証拠画像撮影を組み合わせた WrongWay-LVDC を提案した。報告精度は 95.23%、車線検出は最大11 FPS である [10]。
+- 前身として、Suttiponpisarn の2021年の修士論文でも RLB-CCTV、方向判定、証拠画像撮影を組み合わせた枠組みがまとめられている [22]。
+- RLB-CCTV はセマンティック／インスタンスセグメンテーションではなく、車線境界を検出して車線形状を定義する手法である。逆走検知に直接特化している一方、白線の摩耗、影、雨天などで境界が見えなくなると弱い。
+
+### 整理
+
+逆走検知へ直接つながる研究があるのは DeepLabv3+ と RLB-CCTV である。YOLO-seg は接地点推定と車線領域判定で近い応用があり、Mask R-CNN、BiSeNet、U-Net は主に交通映像、道路、車線認識の先行研究として位置づけるのが正確である。
+
 # 段階3：追跡と方向判定
 
 | ポイント | 内容 | 注意点 |
@@ -130,7 +174,7 @@
 [^2]: Arizona Department of Transportation, "A big step forward for ADOT's wrong-way detection and warning system", ADOT News. https://devazdot.gov/node/16525
 [^3]: Ultralytics, "YOLO11" model documentation（YOLO11n-seg: mAPmask 32.0 / 1.8 ms, T4 TensorRT10）. https://docs.ultralytics.com/models/yolo11
 [^4]: Ultralytics, "YOLOv8" documentation（YOLOv8n-seg: mAPmask 30.5 / 1.21 ms, A100 TensorRT）.
-[^5]: "An Integrated Vision–Mobile Fusion Framework for Real-Time Smart Parking Navigation", Logistics, Vol. 10, 84, 2026（駐車場タスクでの接地点の実証）.
+[^5]: Laptiev et al., "An Integrated Vision–Mobile Fusion Framework for Real-Time Smart Parking Navigation", Logistics, Vol. 10, No. 4, 84, 2026（駐車場タスクでの接地点の実証）. https://www.mdpi.com/2305-6290/10/4/84
 [^6]: K. He, G. Gkioxari, P. Dollár, and R. Girshick, "Mask R-CNN", ICCV 2017（mask AP 35.7、約5 fps）.
 [^7]: L.-C. Chen et al., "Encoder-Decoder with Atrous Separable Convolution for Semantic Image Segmentation" (DeepLabv3+), ECCV 2018（Cityscapes 82.1%）.
 [^8]: C. Yu et al., "BiSeNet: Bilateral Segmentation Network for Real-time Semantic Segmentation", ECCV 2018（68.4% mIoU、105 FPS、Titan XP）.
@@ -141,3 +185,10 @@
 [^13]: Utah Department of Transportation, "UDOT aims to prevent wrong-way driver crashes with new detection and alert system", UDOT Connect, 2023-12-14. https://connect.udot.utah.gov/2023/12/14/udot-aims-to-prevent-wrong-way-driver-crashes-with-new-detection-and-alert-system/
 [^14]: U.S. DOT ITS Deployment Evaluation, "Errant Driving Behavior Countermeasure Systems", Executive Briefing. https://www.itskrs.its.dot.gov/briefings/executive-briefing/errant-driving-behavior-countermeasure-systems
 [^15]: M. D. Finley et al., "Evaluation of Wrong-Way Driving Detection Technologies", Texas A&M Transportation Institute, Report 0-7119, Texas DOT, 2024.
+[^16]: Xing et al., "A Motorized-Vehicle-Lane Region Segmentation Method for Detecting Illegal E-Bike Riding", Electronics, Vol. 15, No. 22, 5348, 2026. https://www.mdpi.com/2079-9292/15/22/5348
+[^17]: X. Zheng, F. Wu, W. Chen, E. Naghizade, and K. Khoshelham, "Show Me a Safer Way: Detecting Anomalous Driving Behavior Using Online Traffic Footage", Infrastructures, Vol. 4, No. 2, 22, 2019. https://www.mdpi.com/2412-3811/4/2/22
+[^18]: Fang, Zhang, and Hu, "Improved Mask R-CNN Multi-Target Detection and Segmentation for Autonomous Driving in Complex Scenes", Sensors, Vol. 23, No. 8, 3853, 2023. https://pmc.ncbi.nlm.nih.gov/articles/PMC10146362/
+[^19]: C. Yu et al., "BiSeNet V2: Bilateral Network with Guided Aggregation for Real-time Semantic Segmentation", arXiv:2004.02147, 2020（IJCV 2021）. https://arxiv.org/abs/2004.02147
+[^20]: Liu, Yi, Ma, and Wang, "ASA-BiSeNet: improved real-time approach for road lane semantic segmentation of low-light autonomous driving road scenes", Applied Optics, Vol. 62, No. 19, pp. 5224–5235, 2023. DOI: 10.1364/AO.486302
+[^21]: Csato and Mariasiu, "Effects of Hybridizing the U-Net Neural Network in Traffic Lane Detection Process", Applied Sciences, Vol. 15, No. 14, 7970, 2025. https://www.mdpi.com/2076-3417/15/14/7970
+[^22]: P. Suttiponpisarn, "An Autonomous Framework for Real-Time Wrong-Way Driving Vehicle Detection from CCTV", Thammasat University thesis, academic year 2021. http://ethesisarchive.library.tu.ac.th/thesis/2021/TU_2021_6322040400_15943_20298.pdf
