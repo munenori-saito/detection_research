@@ -17,3 +17,6 @@ runs/
 # 仮想環境フォルダ
 venv/
 .venv/
+
+#MACOS
+.DS_Store
